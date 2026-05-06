@@ -3,7 +3,7 @@ using System.Data;
 
 namespace InventoryManagementSystem;
 
-public sealed class MainForm : Form
+public class MainForm : Form
 {
     private readonly ProductRepository productRepository = new();
     private readonly SupplierRepository supplierRepository = new();
@@ -66,7 +66,8 @@ public sealed class MainForm : Form
         MinimumSize = new Size(1200, 760);
         BackColor = Color.FromArgb(245, 247, 250);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
+        TabControl tabs = new TabControl();
+        tabs.Dock = DockStyle.Fill;
         tabs.TabPages.Add(BuildProductsTab());
         tabs.TabPages.Add(BuildSuppliersTab());
         tabs.TabPages.Add(BuildStockTab());
@@ -79,11 +80,11 @@ public sealed class MainForm : Form
 
     private TabPage BuildProductsTab()
     {
-        var tab = new TabPage("Products");
+        TabPage tab = new TabPage("Products");
         tab.Padding = new Padding(12);
 
-        var left = BuildPanel("Product Details", 380);
-        var form = new TableLayoutPanel
+        Panel left = BuildPanel("Product Details", 380);
+        TableLayoutPanel form = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             ColumnCount = 2,
@@ -115,7 +116,7 @@ public sealed class MainForm : Form
         deleteProductButton.Click += (_, _) => DeleteProduct();
         refreshProductButton.Click += (_, _) => RefreshAll();
 
-        var buttonBar = BuildButtonRow(saveProductButton, updateProductButton, deleteProductButton, refreshProductButton);
+        FlowLayoutPanel buttonBar = BuildButtonRow(saveProductButton, updateProductButton, deleteProductButton, refreshProductButton);
         left.Controls.Add(buttonBar);
         left.Controls.Add(form);
 
@@ -136,11 +137,11 @@ public sealed class MainForm : Form
 
     private TabPage BuildSuppliersTab()
     {
-        var tab = new TabPage("Suppliers");
+        TabPage tab = new TabPage("Suppliers");
         tab.Padding = new Padding(12);
 
-        var left = BuildPanel("Supplier Details", 380);
-        var form = new TableLayoutPanel
+        Panel left = BuildPanel("Supplier Details", 380);
+        TableLayoutPanel form = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             ColumnCount = 2,
@@ -185,11 +186,11 @@ public sealed class MainForm : Form
 
     private TabPage BuildStockTab()
     {
-        var tab = new TabPage("Stock In/Out");
+        TabPage tab = new TabPage("Stock In/Out");
         tab.Padding = new Padding(12);
 
-        var left = BuildPanel("Record Movement", 360);
-        var form = new TableLayoutPanel
+        Panel left = BuildPanel("Record Movement", 360);
+        TableLayoutPanel form = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             ColumnCount = 2,
@@ -201,7 +202,8 @@ public sealed class MainForm : Form
 
         ConfigureCombo(stockProductComboBox, "Select product...");
         ConfigureCombo(stockTypeComboBox, "Select type...");
-        stockTypeComboBox.Items.AddRange(["In", "Out"]);
+        stockTypeComboBox.Items.Add("In");
+        stockTypeComboBox.Items.Add("Out");
         ConfigureNumeric(stockMovementQuantity, 1, 100000, 0, 1m);
         stockNotesTextBox.Multiline = true;
         stockNotesTextBox.Height = 70;
@@ -233,11 +235,11 @@ public sealed class MainForm : Form
 
     private TabPage BuildBillingTab()
     {
-        var tab = new TabPage("Billing");
+        TabPage tab = new TabPage("Billing");
         tab.Padding = new Padding(12);
 
-        var left = BuildPanel("Current Bill", 410);
-        var form = new TableLayoutPanel
+        Panel left = BuildPanel("Current Bill", 410);
+        TableLayoutPanel form = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             ColumnCount = 2,
@@ -289,18 +291,24 @@ public sealed class MainForm : Form
 
     private TabPage BuildAlertsTab()
     {
-        var tab = new TabPage("Low Stock Alerts");
+        TabPage tab = new TabPage("Low Stock Alerts");
         tab.Padding = new Padding(12);
 
-        var top = new Panel { Dock = DockStyle.Top, Height = 56 };
-        var label = new Label
+        Panel top = new Panel();
+        top.Dock = DockStyle.Top;
+        top.Height = 56;
+
+        Label label = new Label
         {
             Text = "Products at or below the reorder level are shown here.",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             Font = new Font(Font.FontFamily, 10, FontStyle.Regular)
         };
-        var refreshButton = new Button { Text = "Refresh Alerts", Dock = DockStyle.Right, Width = 140 };
+        Button refreshButton = new Button();
+        refreshButton.Text = "Refresh Alerts";
+        refreshButton.Dock = DockStyle.Right;
+        refreshButton.Width = 140;
         refreshButton.Click += (_, _) => LoadLowStock();
         top.Controls.Add(label);
         top.Controls.Add(refreshButton);
@@ -319,38 +327,33 @@ public sealed class MainForm : Form
 
     private static Panel BuildPanel(string title, int width)
     {
-        return new Panel
-        {
-            Dock = DockStyle.Left,
-            Width = width,
-            Padding = new Padding(12),
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Controls =
-            {
-                new Label
-                {
-                    Text = title,
-                    Dock = DockStyle.Top,
-                    Height = 28,
-                    Font = new Font(SystemFonts.DefaultFont.FontFamily, 11, FontStyle.Bold)
-                }
-            }
-        };
+        Panel panel = new Panel();
+        panel.Dock = DockStyle.Left;
+        panel.Width = width;
+        panel.Padding = new Padding(12);
+        panel.BackColor = Color.White;
+        panel.BorderStyle = BorderStyle.FixedSingle;
+
+        Label header = new Label();
+        header.Text = title;
+        header.Dock = DockStyle.Top;
+        header.Height = 28;
+        header.Font = new Font(SystemFonts.DefaultFont.FontFamily, 11, FontStyle.Bold);
+
+        panel.Controls.Add(header);
+        return panel;
     }
 
     private static FlowLayoutPanel BuildButtonRow(params Button[] buttons)
     {
-        var panel = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            Padding = new Padding(0, 12, 0, 4),
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false
-        };
+        FlowLayoutPanel panel = new FlowLayoutPanel();
+        panel.Dock = DockStyle.Top;
+        panel.AutoSize = true;
+        panel.Padding = new Padding(0, 12, 0, 4);
+        panel.FlowDirection = FlowDirection.LeftToRight;
+        panel.WrapContents = false;
 
-        foreach (var button in buttons)
+        foreach (Button button in buttons)
         {
             button.Width = 90;
             button.Height = 32;
@@ -363,7 +366,7 @@ public sealed class MainForm : Form
     private static void AddRow(TableLayoutPanel table, string labelText, Control control)
     {
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var label = new Label
+        Label label = new Label
         {
             Text = labelText,
             Dock = DockStyle.Fill,
@@ -446,15 +449,15 @@ public sealed class MainForm : Form
 
     private void LoadBillingLookup()
     {
-        var lookup = billingRepository.GetProductLookup();
+        DataTable lookup = billingRepository.GetProductLookup();
         billProductComboBox.DataSource = lookup.Copy();
         stockProductComboBox.DataSource = lookup.Copy();
     }
 
     private void RefreshProductLookupCombos()
     {
-        var lookup = productRepository.GetLookup();
-        var billingLookup = lookup.Copy();
+        DataTable lookup = productRepository.GetLookup();
+        DataTable billingLookup = lookup.Copy();
         billProductComboBox.DisplayMember = "DisplayName";
         billProductComboBox.ValueMember = "ProductId";
         billProductComboBox.DataSource = billingLookup;
@@ -466,7 +469,7 @@ public sealed class MainForm : Form
 
     private void RefreshSupplierLookupCombos()
     {
-        var suppliers = supplierRepository.GetAll();
+        DataTable suppliers = supplierRepository.GetAll();
         supplierComboBox.DisplayMember = "SupplierName";
         supplierComboBox.ValueMember = "SupplierId";
         supplierComboBox.DataSource = suppliers.Copy();
@@ -474,19 +477,20 @@ public sealed class MainForm : Form
 
     private void LoadSelectedProduct()
     {
-        if (productGrid.CurrentRow?.DataBoundItem is not DataRowView row)
+        DataRowView? row = productGrid.CurrentRow?.DataBoundItem as DataRowView;
+        if (row == null)
         {
             return;
         }
 
         selectedProductId = Convert.ToInt32(row["ProductId"]);
-        productCodeTextBox.Text = row["ProductCode"].ToString();
-        productNameTextBox.Text = row["ProductName"].ToString();
-        categoryTextBox.Text = row["Category"].ToString();
+        productCodeTextBox.Text = row["ProductCode"].ToString() ?? string.Empty;
+        productNameTextBox.Text = row["ProductName"].ToString() ?? string.Empty;
+        categoryTextBox.Text = row["Category"].ToString() ?? string.Empty;
         unitPriceNumeric.Value = Convert.ToDecimal(row["UnitPrice"]);
         stockQuantityNumeric.Value = Convert.ToDecimal(row["QuantityInStock"]);
         reorderLevelNumeric.Value = Convert.ToDecimal(row["ReorderLevel"]);
-        if (row["SupplierId"] is not DBNull)
+        if (row["SupplierId"] != DBNull.Value)
         {
             supplierComboBox.SelectedValue = Convert.ToInt32(row["SupplierId"]);
         }
@@ -494,17 +498,18 @@ public sealed class MainForm : Form
 
     private void LoadSelectedSupplier()
     {
-        if (supplierGrid.CurrentRow?.DataBoundItem is not DataRowView row)
+        DataRowView? row = supplierGrid.CurrentRow?.DataBoundItem as DataRowView;
+        if (row == null)
         {
             return;
         }
 
         selectedSupplierId = Convert.ToInt32(row["SupplierId"]);
-        supplierNameTextBox.Text = row["SupplierName"].ToString();
-        contactPersonTextBox.Text = row["ContactPerson"].ToString();
-        phoneTextBox.Text = row["Phone"].ToString();
-        emailTextBox.Text = row["Email"].ToString();
-        addressTextBox.Text = row["Address"].ToString();
+        supplierNameTextBox.Text = row["SupplierName"].ToString() ?? string.Empty;
+        contactPersonTextBox.Text = row["ContactPerson"].ToString() ?? string.Empty;
+        phoneTextBox.Text = row["Phone"].ToString() ?? string.Empty;
+        emailTextBox.Text = row["Email"].ToString() ?? string.Empty;
+        addressTextBox.Text = row["Address"].ToString() ?? string.Empty;
     }
 
     private void SaveProduct()
@@ -532,7 +537,7 @@ public sealed class MainForm : Form
 
         try
         {
-            var product = ReadProduct();
+            Product product = ReadProduct();
             product.ProductId = selectedProductId;
             productRepository.Update(product);
             RefreshAll();
@@ -595,7 +600,7 @@ public sealed class MainForm : Form
 
         try
         {
-            var supplier = ReadSupplier();
+            Supplier supplier = ReadSupplier();
             supplier.SupplierId = selectedSupplierId;
             supplierRepository.Update(supplier);
             RefreshAll();
@@ -635,17 +640,23 @@ public sealed class MainForm : Form
 
     private void ApplyStockMovement()
     {
-        if (stockProductComboBox.SelectedValue is not int productId)
+        object? selectedProduct = stockProductComboBox.SelectedValue;
+        if (selectedProduct == null)
         {
             MessageBox.Show("Select a product first.");
             return;
         }
 
-        if (stockTypeComboBox.SelectedItem is not string type)
+        int productId = Convert.ToInt32(selectedProduct);
+
+        object? selectedType = stockTypeComboBox.SelectedItem;
+        if (selectedType == null)
         {
             MessageBox.Show("Select a stock movement type.");
             return;
         }
+
+        string type = selectedType.ToString() ?? string.Empty;
 
         try
         {
@@ -663,24 +674,37 @@ public sealed class MainForm : Form
 
     private void AddBillItem()
     {
-        if (billProductComboBox.SelectedValue is not int productId)
+        object? selectedProduct = billProductComboBox.SelectedValue;
+        if (selectedProduct == null)
         {
             MessageBox.Show("Select a product first.");
             return;
         }
 
-        if (billProductComboBox.SelectedItem is not DataRowView productRow)
+        int productId = Convert.ToInt32(selectedProduct);
+
+        DataRowView? productRow = billProductComboBox.SelectedItem as DataRowView;
+        if (productRow == null)
         {
             MessageBox.Show("Unable to read the selected product.");
             return;
         }
 
-        var productName = productRow["DisplayName"].ToString() ?? string.Empty;
-        var unitPrice = Convert.ToDecimal(productRow["UnitPrice"]);
-        var quantity = (int)billQuantityNumeric.Value;
+        string productName = productRow["DisplayName"].ToString() ?? string.Empty;
+        decimal unitPrice = Convert.ToDecimal(productRow["UnitPrice"]);
+        int quantity = (int)billQuantityNumeric.Value;
 
-        var existing = billingCart.FirstOrDefault(item => item.ProductId == productId);
-        if (existing is null)
+        BillingCartItem? existing = null;
+        foreach (BillingCartItem item in billingCart)
+        {
+            if (item.ProductId == productId)
+            {
+                existing = item;
+                break;
+            }
+        }
+
+        if (existing == null)
         {
             billingCart.Add(new BillingCartItem
             {
@@ -696,7 +720,13 @@ public sealed class MainForm : Form
             billingGrid.Refresh();
         }
 
-        billTotalLabel.Text = $"Total: {billingCart.Sum(item => item.LineTotal):C2}";
+        decimal total = 0;
+        foreach (BillingCartItem item in billingCart)
+        {
+            total += item.LineTotal;
+        }
+
+        billTotalLabel.Text = "Total: " + total.ToString("C2");
     }
 
     private void SaveBill()
@@ -725,28 +755,35 @@ public sealed class MainForm : Form
 
     private Product ReadProduct()
     {
-        return new Product
+        Product product = new Product();
+        product.ProductCode = productCodeTextBox.Text.Trim();
+        product.ProductName = productNameTextBox.Text.Trim();
+        product.Category = categoryTextBox.Text.Trim();
+
+        if (supplierComboBox.SelectedValue != null)
         {
-            ProductCode = productCodeTextBox.Text.Trim(),
-            ProductName = productNameTextBox.Text.Trim(),
-            Category = categoryTextBox.Text.Trim(),
-            SupplierId = supplierComboBox.SelectedValue is int id ? id : null,
-            UnitPrice = unitPriceNumeric.Value,
-            QuantityInStock = (int)stockQuantityNumeric.Value,
-            ReorderLevel = (int)reorderLevelNumeric.Value
-        };
+            product.SupplierId = Convert.ToInt32(supplierComboBox.SelectedValue);
+        }
+        else
+        {
+            product.SupplierId = null;
+        }
+
+        product.UnitPrice = unitPriceNumeric.Value;
+        product.QuantityInStock = (int)stockQuantityNumeric.Value;
+        product.ReorderLevel = (int)reorderLevelNumeric.Value;
+        return product;
     }
 
     private Supplier ReadSupplier()
     {
-        return new Supplier
-        {
-            SupplierName = supplierNameTextBox.Text.Trim(),
-            ContactPerson = contactPersonTextBox.Text.Trim(),
-            Phone = phoneTextBox.Text.Trim(),
-            Email = emailTextBox.Text.Trim(),
-            Address = addressTextBox.Text.Trim()
-        };
+        Supplier supplier = new Supplier();
+        supplier.SupplierName = supplierNameTextBox.Text.Trim();
+        supplier.ContactPerson = contactPersonTextBox.Text.Trim();
+        supplier.Phone = phoneTextBox.Text.Trim();
+        supplier.Email = emailTextBox.Text.Trim();
+        supplier.Address = addressTextBox.Text.Trim();
+        return supplier;
     }
 
     private void ClearProductForm()

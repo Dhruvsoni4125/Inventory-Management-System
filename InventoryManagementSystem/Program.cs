@@ -1,35 +1,20 @@
-namespace InventoryManagementSystem;
-
-internal static class Program
+namespace InventoryManagementSystem
 {
-    [STAThread]
-    private static void Main()
+    internal static class Program
     {
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, args) => LogException(args.Exception);
-        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        [STAThread]
+        private static void Main()
         {
-            if (args.ExceptionObject is Exception exception)
+            try
             {
-                LogException(exception);
+                ApplicationConfiguration.Initialize();
+                Application.Run(new MainForm());
             }
-        };
-
-        try
-        {
-            ApplicationConfiguration.Initialize();
-            Application.Run(new MainForm());
+            catch (Exception exception)
+            {
+                File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "startup-error.log"), exception + Environment.NewLine + Environment.NewLine);
+                MessageBox.Show(exception.ToString(), "Inventory Management System", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
-        catch (Exception exception)
-        {
-            LogException(exception);
-            MessageBox.Show(exception.ToString(), "Inventory Management System", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private static void LogException(Exception exception)
-    {
-        var logPath = Path.Combine(AppContext.BaseDirectory, "startup-error.log");
-        File.AppendAllText(logPath, $"[{DateTime.Now:O}] {exception}\r\n\r\n");
     }
 }

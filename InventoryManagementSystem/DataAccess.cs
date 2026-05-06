@@ -1,298 +1,473 @@
 using System.Data;
-using Microsoft.Data.SqlClient;
 
 namespace InventoryManagementSystem;
 
-public static class Db
+public static class InMemoryDatabase
 {
-    private const string DefaultConnectionString = @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=InventoryManagementDb;Integrated Security=True;TrustServerCertificate=True";
+    public static List<Product> Products { get; } = new List<Product>();
+    public static List<Supplier> Suppliers { get; } = new List<Supplier>();
+    public static List<StockTransaction> StockTransactions { get; } = new List<StockTransaction>();
+    public static List<BillingRecord> Bills { get; } = new List<BillingRecord>();
+    public static List<BillingRecordItem> BillItems { get; } = new List<BillingRecordItem>();
 
-    public static string ConnectionString => Environment.GetEnvironmentVariable("INVENTORY_DB_CONNECTION") ?? DefaultConnectionString;
+    private static int nextProductId = 1;
+    private static int nextSupplierId = 1;
+    private static int nextStockTransactionId = 1;
+    private static int nextBillId = 1;
+    private static int nextBillItemId = 1;
 
-    public static DataTable Query(string sql, params SqlParameter[] parameters)
+    static InMemoryDatabase()
     {
-        using var connection = new SqlConnection(ConnectionString);
-        using var command = new SqlCommand(sql, connection);
-        if (parameters.Length > 0)
-        {
-            command.Parameters.AddRange(parameters);
-        }
-
-        using var adapter = new SqlDataAdapter(command);
-        var table = new DataTable();
-        adapter.Fill(table);
-        return table;
+        Seed();
     }
 
-    public static int Execute(string sql, params SqlParameter[] parameters)
+    private static void Seed()
     {
-        using var connection = new SqlConnection(ConnectionString);
-        using var command = new SqlCommand(sql, connection);
-        if (parameters.Length > 0)
-        {
-            command.Parameters.AddRange(parameters);
-        }
+        Supplier supplier1 = new Supplier();
+        supplier1.SupplierId = nextSupplierId++;
+        supplier1.SupplierName = "Contoso Supplies";
+        supplier1.ContactPerson = "Ava Reed";
+        supplier1.Phone = "555-0100";
+        supplier1.Email = "ava@contoso.com";
+        supplier1.Address = "12 Market Street";
+        Suppliers.Add(supplier1);
 
-        connection.Open();
-        return command.ExecuteNonQuery();
+        Supplier supplier2 = new Supplier();
+        supplier2.SupplierId = nextSupplierId++;
+        supplier2.SupplierName = "Northwind Traders";
+        supplier2.ContactPerson = "Liam Cole";
+        supplier2.Phone = "555-0142";
+        supplier2.Email = "liam@northwind.com";
+        supplier2.Address = "88 Commerce Ave";
+        Suppliers.Add(supplier2);
+
+        AddSeedProduct("PRD-1001", "Notebook", "Stationery", supplier1.SupplierId, 2.50m, 120, 25);
+        AddSeedProduct("PRD-1002", "Gel Pen", "Stationery", supplier1.SupplierId, 1.10m, 18, 30);
+        AddSeedProduct("PRD-2001", "USB Mouse", "Accessories", supplier2.SupplierId, 12.99m, 8, 15);
     }
 
-    public static object? Scalar(string sql, params SqlParameter[] parameters)
+    private static void AddSeedProduct(string code, string name, string category, int? supplierId, decimal price, int quantity, int reorderLevel)
     {
-        using var connection = new SqlConnection(ConnectionString);
-        using var command = new SqlCommand(sql, connection);
-        if (parameters.Length > 0)
-        {
-            command.Parameters.AddRange(parameters);
-        }
-
-        connection.Open();
-        return command.ExecuteScalar();
+        Product product = new Product();
+        product.ProductId = nextProductId++;
+        product.ProductCode = code;
+        product.ProductName = name;
+        product.Category = category;
+        product.SupplierId = supplierId;
+        product.UnitPrice = price;
+        product.QuantityInStock = quantity;
+        product.ReorderLevel = reorderLevel;
+        Products.Add(product);
     }
 
-    public static void WithTransaction(Action<SqlConnection, SqlTransaction> action)
+    public static int GetNextProductId()
     {
-        using var connection = new SqlConnection(ConnectionString);
-        connection.Open();
-        using var transaction = connection.BeginTransaction();
+        int value = nextProductId;
+        nextProductId++;
+        return value;
+    }
 
-        try
-        {
-            action(connection, transaction);
-            transaction.Commit();
-        }
-        catch
-        {
-            transaction.Rollback();
-            throw;
-        }
+    public static int GetNextSupplierId()
+    {
+        int value = nextSupplierId;
+        nextSupplierId++;
+        return value;
+    }
+
+    public static int GetNextStockTransactionId()
+    {
+        int value = nextStockTransactionId;
+        nextStockTransactionId++;
+        return value;
+    }
+
+    public static int GetNextBillId()
+    {
+        int value = nextBillId;
+        nextBillId++;
+        return value;
+    }
+
+    public static int GetNextBillItemId()
+    {
+        int value = nextBillItemId;
+        nextBillItemId++;
+        return value;
     }
 }
 
-public static class SqlParam
+public sealed class BillingRecord
 {
-    public static SqlParameter Create(string name, object? value, SqlDbType? type = null, int? size = null)
-    {
-        var parameter = type.HasValue ? new SqlParameter(name, type.Value) : new SqlParameter(name, value ?? DBNull.Value);
-        if (type.HasValue && size.HasValue)
-        {
-            parameter.Size = size.Value;
-        }
+    public int BillId { get; set; }
+    public string BillNumber { get; set; } = string.Empty;
+    public DateTime BillDate { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public decimal TotalAmount { get; set; }
+}
 
-        parameter.Value = value ?? DBNull.Value;
-        return parameter;
+public sealed class BillingRecordItem
+{
+    public int BillItemId { get; set; }
+    public int BillId { get; set; }
+    public int ProductId { get; set; }
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal LineTotal { get; set; }
+}
+
+public static class TableBuilder
+{
+    public static DataTable CreateProductsTable()
+    {
+        DataTable table = new DataTable();
+        table.Columns.Add("ProductId", typeof(int));
+        table.Columns.Add("ProductCode", typeof(string));
+        table.Columns.Add("ProductName", typeof(string));
+        table.Columns.Add("Category", typeof(string));
+        table.Columns.Add("SupplierId", typeof(int));
+        table.Columns.Add("SupplierName", typeof(string));
+        table.Columns.Add("UnitPrice", typeof(decimal));
+        table.Columns.Add("QuantityInStock", typeof(int));
+        table.Columns.Add("ReorderLevel", typeof(int));
+        return table;
+    }
+
+    public static DataTable CreateSuppliersTable()
+    {
+        DataTable table = new DataTable();
+        table.Columns.Add("SupplierId", typeof(int));
+        table.Columns.Add("SupplierName", typeof(string));
+        table.Columns.Add("ContactPerson", typeof(string));
+        table.Columns.Add("Phone", typeof(string));
+        table.Columns.Add("Email", typeof(string));
+        table.Columns.Add("Address", typeof(string));
+        return table;
+    }
+
+    public static DataTable CreateLookupTable()
+    {
+        DataTable table = new DataTable();
+        table.Columns.Add("ProductId", typeof(int));
+        table.Columns.Add("DisplayName", typeof(string));
+        table.Columns.Add("UnitPrice", typeof(decimal));
+        table.Columns.Add("QuantityInStock", typeof(int));
+        table.Columns.Add("ReorderLevel", typeof(int));
+        return table;
+    }
+
+    public static DataTable CreateStockTransactionsTable()
+    {
+        DataTable table = new DataTable();
+        table.Columns.Add("StockTransactionId", typeof(int));
+        table.Columns.Add("ProductId", typeof(int));
+        table.Columns.Add("ProductName", typeof(string));
+        table.Columns.Add("TransactionType", typeof(string));
+        table.Columns.Add("Quantity", typeof(int));
+        table.Columns.Add("Notes", typeof(string));
+        table.Columns.Add("TransactionDate", typeof(DateTime));
+        return table;
     }
 }
 
 public sealed class ProductRepository
 {
-    public DataTable GetAll() => Db.Query("""
-        SELECT p.ProductId, p.ProductCode, p.ProductName, p.Category, p.SupplierId, ISNULL(s.SupplierName, '') AS SupplierName,
-               p.UnitPrice, p.QuantityInStock, p.ReorderLevel
-        FROM Products p
-        LEFT JOIN Suppliers s ON s.SupplierId = p.SupplierId
-        ORDER BY p.ProductName;
-        """);
+    public DataTable GetAll()
+    {
+        DataTable table = TableBuilder.CreateProductsTable();
 
-    public DataTable GetLookup() => Db.Query("""
-        SELECT ProductId,
-               CONCAT(ProductName, ' (', ProductCode, ')') AS DisplayName,
-               UnitPrice,
-               QuantityInStock,
-               ReorderLevel
-        FROM Products
-        ORDER BY ProductName;
-        """);
+        List<Product> products = InMemoryDatabase.Products.OrderBy(product => product.ProductName).ToList();
+        for (int i = 0; i < products.Count; i++)
+        {
+            Product product = products[i];
+            DataRow row = table.NewRow();
+            row["ProductId"] = product.ProductId;
+            row["ProductCode"] = product.ProductCode;
+            row["ProductName"] = product.ProductName;
+            row["Category"] = product.Category;
+            row["SupplierId"] = product.SupplierId.HasValue ? product.SupplierId.Value : DBNull.Value;
+            row["SupplierName"] = GetSupplierName(product.SupplierId);
+            row["UnitPrice"] = product.UnitPrice;
+            row["QuantityInStock"] = product.QuantityInStock;
+            row["ReorderLevel"] = product.ReorderLevel;
+            table.Rows.Add(row);
+        }
 
-    public DataTable GetLowStock() => Db.Query("""
-        SELECT p.ProductId, p.ProductCode, p.ProductName, p.QuantityInStock, p.ReorderLevel,
-               ISNULL(s.SupplierName, '') AS SupplierName
-        FROM Products p
-        LEFT JOIN Suppliers s ON s.SupplierId = p.SupplierId
-        WHERE p.QuantityInStock <= p.ReorderLevel
-        ORDER BY p.QuantityInStock, p.ProductName;
-        """);
+        return table;
+    }
 
-    public int Insert(Product product) => Db.Execute("""
-        INSERT INTO Products (ProductCode, ProductName, Category, SupplierId, UnitPrice, QuantityInStock, ReorderLevel, CreatedAt, UpdatedAt)
-        VALUES (@ProductCode, @ProductName, @Category, @SupplierId, @UnitPrice, @QuantityInStock, @ReorderLevel, SYSDATETIME(), SYSDATETIME());
-        """,
-        SqlParam.Create("@ProductCode", product.ProductCode, SqlDbType.NVarChar, 50),
-        SqlParam.Create("@ProductName", product.ProductName, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@Category", product.Category, SqlDbType.NVarChar, 100),
-        SqlParam.Create("@SupplierId", product.SupplierId, SqlDbType.Int),
-        SqlParam.Create("@UnitPrice", product.UnitPrice, SqlDbType.Decimal),
-        SqlParam.Create("@QuantityInStock", product.QuantityInStock, SqlDbType.Int),
-        SqlParam.Create("@ReorderLevel", product.ReorderLevel, SqlDbType.Int));
+    public DataTable GetLookup()
+    {
+        DataTable table = TableBuilder.CreateLookupTable();
 
-    public int Update(Product product) => Db.Execute("""
-        UPDATE Products
-        SET ProductCode = @ProductCode,
-            ProductName = @ProductName,
-            Category = @Category,
-            SupplierId = @SupplierId,
-            UnitPrice = @UnitPrice,
-            QuantityInStock = @QuantityInStock,
-            ReorderLevel = @ReorderLevel,
-            UpdatedAt = SYSDATETIME()
-        WHERE ProductId = @ProductId;
-        """,
-        SqlParam.Create("@ProductId", product.ProductId, SqlDbType.Int),
-        SqlParam.Create("@ProductCode", product.ProductCode, SqlDbType.NVarChar, 50),
-        SqlParam.Create("@ProductName", product.ProductName, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@Category", product.Category, SqlDbType.NVarChar, 100),
-        SqlParam.Create("@SupplierId", product.SupplierId, SqlDbType.Int),
-        SqlParam.Create("@UnitPrice", product.UnitPrice, SqlDbType.Decimal),
-        SqlParam.Create("@QuantityInStock", product.QuantityInStock, SqlDbType.Int),
-        SqlParam.Create("@ReorderLevel", product.ReorderLevel, SqlDbType.Int));
+        List<Product> products = InMemoryDatabase.Products.OrderBy(product => product.ProductName).ToList();
+        for (int i = 0; i < products.Count; i++)
+        {
+            Product product = products[i];
+            DataRow row = table.NewRow();
+            row["ProductId"] = product.ProductId;
+            row["DisplayName"] = product.ProductName + " (" + product.ProductCode + ")";
+            row["UnitPrice"] = product.UnitPrice;
+            row["QuantityInStock"] = product.QuantityInStock;
+            row["ReorderLevel"] = product.ReorderLevel;
+            table.Rows.Add(row);
+        }
 
-    public int Delete(int productId) => Db.Execute("DELETE FROM Products WHERE ProductId = @ProductId;", SqlParam.Create("@ProductId", productId, SqlDbType.Int));
+        return table;
+    }
+
+    public DataTable GetLowStock()
+    {
+        DataTable table = TableBuilder.CreateProductsTable();
+
+        List<Product> products = InMemoryDatabase.Products
+            .Where(product => product.QuantityInStock <= product.ReorderLevel)
+            .OrderBy(product => product.QuantityInStock)
+            .ThenBy(product => product.ProductName)
+            .ToList();
+
+        for (int i = 0; i < products.Count; i++)
+        {
+            Product product = products[i];
+            DataRow row = table.NewRow();
+            row["ProductId"] = product.ProductId;
+            row["ProductCode"] = product.ProductCode;
+            row["ProductName"] = product.ProductName;
+            row["Category"] = product.Category;
+            row["SupplierId"] = product.SupplierId.HasValue ? product.SupplierId.Value : DBNull.Value;
+            row["SupplierName"] = GetSupplierName(product.SupplierId);
+            row["UnitPrice"] = product.UnitPrice;
+            row["QuantityInStock"] = product.QuantityInStock;
+            row["ReorderLevel"] = product.ReorderLevel;
+            table.Rows.Add(row);
+        }
+
+        return table;
+    }
+
+    public int Insert(Product product)
+    {
+        product.ProductId = InMemoryDatabase.GetNextProductId();
+        InMemoryDatabase.Products.Add(product);
+        return 1;
+    }
+
+    public int Update(Product product)
+    {
+        Product? existing = InMemoryDatabase.Products.FirstOrDefault(item => item.ProductId == product.ProductId);
+        if (existing == null)
+        {
+            throw new InvalidOperationException("Product not found.");
+        }
+
+        existing.ProductCode = product.ProductCode;
+        existing.ProductName = product.ProductName;
+        existing.Category = product.Category;
+        existing.SupplierId = product.SupplierId;
+        existing.UnitPrice = product.UnitPrice;
+        existing.QuantityInStock = product.QuantityInStock;
+        existing.ReorderLevel = product.ReorderLevel;
+        return 1;
+    }
+
+    public int Delete(int productId)
+    {
+        Product? existing = InMemoryDatabase.Products.FirstOrDefault(item => item.ProductId == productId);
+        if (existing == null)
+        {
+            throw new InvalidOperationException("Product not found.");
+        }
+
+        InMemoryDatabase.Products.Remove(existing);
+        return 1;
+    }
+
+    private static string GetSupplierName(int? supplierId)
+    {
+        if (!supplierId.HasValue)
+        {
+            return string.Empty;
+        }
+
+        Supplier? supplier = InMemoryDatabase.Suppliers.FirstOrDefault(item => item.SupplierId == supplierId.Value);
+        if (supplier == null)
+        {
+            return string.Empty;
+        }
+
+        return supplier.SupplierName;
+    }
 }
 
 public sealed class SupplierRepository
 {
-    public DataTable GetAll() => Db.Query("""
-        SELECT SupplierId, SupplierName, ContactPerson, Phone, Email, Address
-        FROM Suppliers
-        ORDER BY SupplierName;
-        """);
+    public DataTable GetAll()
+    {
+        DataTable table = TableBuilder.CreateSuppliersTable();
+        List<Supplier> suppliers = InMemoryDatabase.Suppliers.OrderBy(supplier => supplier.SupplierName).ToList();
 
-    public int Insert(Supplier supplier) => Db.Execute("""
-        INSERT INTO Suppliers (SupplierName, ContactPerson, Phone, Email, Address, IsActive, CreatedAt, UpdatedAt)
-        VALUES (@SupplierName, @ContactPerson, @Phone, @Email, @Address, 1, SYSDATETIME(), SYSDATETIME());
-        """,
-        SqlParam.Create("@SupplierName", supplier.SupplierName, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@ContactPerson", supplier.ContactPerson, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@Phone", supplier.Phone, SqlDbType.NVarChar, 50),
-        SqlParam.Create("@Email", supplier.Email, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@Address", supplier.Address, SqlDbType.NVarChar, 250));
+        for (int i = 0; i < suppliers.Count; i++)
+        {
+            Supplier supplier = suppliers[i];
+            DataRow row = table.NewRow();
+            row["SupplierId"] = supplier.SupplierId;
+            row["SupplierName"] = supplier.SupplierName;
+            row["ContactPerson"] = supplier.ContactPerson;
+            row["Phone"] = supplier.Phone;
+            row["Email"] = supplier.Email;
+            row["Address"] = supplier.Address;
+            table.Rows.Add(row);
+        }
 
-    public int Update(Supplier supplier) => Db.Execute("""
-        UPDATE Suppliers
-        SET SupplierName = @SupplierName,
-            ContactPerson = @ContactPerson,
-            Phone = @Phone,
-            Email = @Email,
-            Address = @Address,
-            UpdatedAt = SYSDATETIME()
-        WHERE SupplierId = @SupplierId;
-        """,
-        SqlParam.Create("@SupplierId", supplier.SupplierId, SqlDbType.Int),
-        SqlParam.Create("@SupplierName", supplier.SupplierName, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@ContactPerson", supplier.ContactPerson, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@Phone", supplier.Phone, SqlDbType.NVarChar, 50),
-        SqlParam.Create("@Email", supplier.Email, SqlDbType.NVarChar, 150),
-        SqlParam.Create("@Address", supplier.Address, SqlDbType.NVarChar, 250));
+        return table;
+    }
 
-    public int Delete(int supplierId) => Db.Execute("DELETE FROM Suppliers WHERE SupplierId = @SupplierId;", SqlParam.Create("@SupplierId", supplierId, SqlDbType.Int));
+    public int Insert(Supplier supplier)
+    {
+        supplier.SupplierId = InMemoryDatabase.GetNextSupplierId();
+        InMemoryDatabase.Suppliers.Add(supplier);
+        return 1;
+    }
+
+    public int Update(Supplier supplier)
+    {
+        Supplier? existing = InMemoryDatabase.Suppliers.FirstOrDefault(item => item.SupplierId == supplier.SupplierId);
+        if (existing == null)
+        {
+            throw new InvalidOperationException("Supplier not found.");
+        }
+
+        existing.SupplierName = supplier.SupplierName;
+        existing.ContactPerson = supplier.ContactPerson;
+        existing.Phone = supplier.Phone;
+        existing.Email = supplier.Email;
+        existing.Address = supplier.Address;
+        return 1;
+    }
+
+    public int Delete(int supplierId)
+    {
+        Supplier? existing = InMemoryDatabase.Suppliers.FirstOrDefault(item => item.SupplierId == supplierId);
+        if (existing == null)
+        {
+            throw new InvalidOperationException("Supplier not found.");
+        }
+
+        InMemoryDatabase.Suppliers.Remove(existing);
+        return 1;
+    }
 }
 
 public sealed class StockRepository
 {
-    public DataTable GetTransactions() => Db.Query("""
-        SELECT st.StockTransactionId, st.ProductId, p.ProductName, st.TransactionType, st.Quantity, st.Notes, st.TransactionDate
-        FROM StockTransactions st
-        INNER JOIN Products p ON p.ProductId = st.ProductId
-        ORDER BY st.TransactionDate DESC;
-        """);
+    public DataTable GetTransactions()
+    {
+        DataTable table = TableBuilder.CreateStockTransactionsTable();
+        List<StockTransaction> transactions = InMemoryDatabase.StockTransactions
+            .OrderByDescending(transaction => transaction.TransactionDate)
+            .ToList();
+
+        for (int i = 0; i < transactions.Count; i++)
+        {
+            StockTransaction transaction = transactions[i];
+            DataRow row = table.NewRow();
+            row["StockTransactionId"] = transaction.StockTransactionId;
+            row["ProductId"] = transaction.ProductId;
+            row["ProductName"] = transaction.ProductName;
+            row["TransactionType"] = transaction.TransactionType;
+            row["Quantity"] = transaction.Quantity;
+            row["Notes"] = transaction.Notes;
+            row["TransactionDate"] = transaction.TransactionDate;
+            table.Rows.Add(row);
+        }
+
+        return table;
+    }
 
     public void RecordMovement(int productId, int quantity, string transactionType, string notes)
     {
-        Db.WithTransaction((connection, transaction) =>
+        Product? product = InMemoryDatabase.Products.FirstOrDefault(item => item.ProductId == productId);
+        if (product == null)
         {
-            var delta = transactionType.Equals("In", StringComparison.OrdinalIgnoreCase) ? quantity : -quantity;
-            using var stockCheck = new SqlCommand("SELECT QuantityInStock FROM Products WHERE ProductId = @ProductId;", connection, transaction);
-            stockCheck.Parameters.AddWithValue("@ProductId", productId);
-            var current = stockCheck.ExecuteScalar();
-            if (current is null || current is DBNull)
-            {
-                throw new InvalidOperationException("The selected product was not found.");
-            }
+            throw new InvalidOperationException("The selected product was not found.");
+        }
 
-            var updatedQuantity = Convert.ToInt32(current) + delta;
-            if (updatedQuantity < 0)
-            {
-                throw new InvalidOperationException("Stock out cannot reduce the quantity below zero.");
-            }
+        int change = quantity;
+        if (!transactionType.Equals("In", StringComparison.OrdinalIgnoreCase))
+        {
+            change = -quantity;
+        }
 
-            using var update = new SqlCommand("UPDATE Products SET QuantityInStock = @QuantityInStock, UpdatedAt = SYSDATETIME() WHERE ProductId = @ProductId;", connection, transaction);
-            update.Parameters.AddWithValue("@QuantityInStock", updatedQuantity);
-            update.Parameters.AddWithValue("@ProductId", productId);
-            update.ExecuteNonQuery();
+        int updatedQuantity = product.QuantityInStock + change;
+        if (updatedQuantity < 0)
+        {
+            throw new InvalidOperationException("Stock out cannot reduce the quantity below zero.");
+        }
 
-            using var insert = new SqlCommand("""
-                INSERT INTO StockTransactions (ProductId, TransactionType, Quantity, Notes, TransactionDate)
-                VALUES (@ProductId, @TransactionType, @Quantity, @Notes, SYSDATETIME());
-                """, connection, transaction);
-            insert.Parameters.AddWithValue("@ProductId", productId);
-            insert.Parameters.AddWithValue("@TransactionType", transactionType);
-            insert.Parameters.AddWithValue("@Quantity", quantity);
-            insert.Parameters.AddWithValue("@Notes", string.IsNullOrWhiteSpace(notes) ? (object)DBNull.Value : notes);
-            insert.ExecuteNonQuery();
-        });
+        product.QuantityInStock = updatedQuantity;
+
+        StockTransaction transactionRecord = new StockTransaction();
+        transactionRecord.StockTransactionId = InMemoryDatabase.GetNextStockTransactionId();
+        transactionRecord.ProductId = productId;
+        transactionRecord.ProductName = product.ProductName;
+        transactionRecord.TransactionType = transactionType;
+        transactionRecord.Quantity = quantity;
+        transactionRecord.Notes = notes;
+        transactionRecord.TransactionDate = DateTime.Now;
+        InMemoryDatabase.StockTransactions.Add(transactionRecord);
     }
 }
 
 public sealed class BillingRepository
 {
-    public DataTable GetProductLookup() => new ProductRepository().GetLookup();
+    public DataTable GetProductLookup()
+    {
+        return new ProductRepository().GetLookup();
+    }
 
-    public int CreateBill(string customerName, IReadOnlyCollection<BillingCartItem> items)
+    public void CreateBill(string customerName, IReadOnlyCollection<BillingCartItem> items)
     {
         if (items.Count == 0)
         {
             throw new InvalidOperationException("Add at least one item before saving the bill.");
         }
 
-        var total = items.Sum(item => item.LineTotal);
-
-        Db.WithTransaction((connection, transaction) =>
+        decimal total = 0;
+        foreach (BillingCartItem item in items)
         {
-            var billNumber = $"BILL-{DateTime.Now:yyyyMMddHHmmss}";
-            using var billCommand = new SqlCommand("""
-                INSERT INTO Bills (BillNumber, BillDate, CustomerName, TotalAmount)
-                VALUES (@BillNumber, SYSDATETIME(), @CustomerName, @TotalAmount);
-                SELECT CAST(SCOPE_IDENTITY() AS int);
-                """, connection, transaction);
-            billCommand.Parameters.AddWithValue("@BillNumber", billNumber);
-            billCommand.Parameters.AddWithValue("@CustomerName", string.IsNullOrWhiteSpace(customerName) ? "Walk-in Customer" : customerName);
-            billCommand.Parameters.AddWithValue("@TotalAmount", total);
-            var billId = Convert.ToInt32(billCommand.ExecuteScalar());
+            total += item.LineTotal;
+        }
 
-            foreach (var item in items)
+        BillingRecord bill = new BillingRecord();
+        bill.BillId = InMemoryDatabase.GetNextBillId();
+        bill.BillNumber = "BILL-" + DateTime.Now.ToString("yyyyMMddHHmmss");
+        bill.BillDate = DateTime.Now;
+        bill.CustomerName = string.IsNullOrWhiteSpace(customerName) ? "Walk-in Customer" : customerName;
+        bill.TotalAmount = total;
+        InMemoryDatabase.Bills.Add(bill);
+
+        foreach (BillingCartItem item in items)
+        {
+            Product? product = InMemoryDatabase.Products.FirstOrDefault(p => p.ProductId == item.ProductId);
+            if (product == null)
             {
-                using var stockCheck = new SqlCommand("SELECT QuantityInStock FROM Products WHERE ProductId = @ProductId;", connection, transaction);
-                stockCheck.Parameters.AddWithValue("@ProductId", item.ProductId);
-                var current = stockCheck.ExecuteScalar();
-                if (current is null || current is DBNull)
-                {
-                    throw new InvalidOperationException($"Product '{item.ProductName}' was not found.");
-                }
-
-                var remaining = Convert.ToInt32(current) - item.Quantity;
-                if (remaining < 0)
-                {
-                    throw new InvalidOperationException($"Not enough stock for '{item.ProductName}'.");
-                }
-
-                using var updateStock = new SqlCommand("UPDATE Products SET QuantityInStock = @QuantityInStock, UpdatedAt = SYSDATETIME() WHERE ProductId = @ProductId;", connection, transaction);
-                updateStock.Parameters.AddWithValue("@QuantityInStock", remaining);
-                updateStock.Parameters.AddWithValue("@ProductId", item.ProductId);
-                updateStock.ExecuteNonQuery();
-
-                using var insertItem = new SqlCommand("""
-                    INSERT INTO BillItems (BillId, ProductId, Quantity, UnitPrice, LineTotal)
-                    VALUES (@BillId, @ProductId, @Quantity, @UnitPrice, @LineTotal);
-                    """, connection, transaction);
-                insertItem.Parameters.AddWithValue("@BillId", billId);
-                insertItem.Parameters.AddWithValue("@ProductId", item.ProductId);
-                insertItem.Parameters.AddWithValue("@Quantity", item.Quantity);
-                insertItem.Parameters.AddWithValue("@UnitPrice", item.UnitPrice);
-                insertItem.Parameters.AddWithValue("@LineTotal", item.LineTotal);
-                insertItem.ExecuteNonQuery();
+                throw new InvalidOperationException("Product not found.");
             }
-        });
 
-        return 1;
+            if (product.QuantityInStock < item.Quantity)
+            {
+                throw new InvalidOperationException("Not enough stock for " + item.ProductName + ".");
+            }
+
+            product.QuantityInStock -= item.Quantity;
+
+            BillingRecordItem billItem = new BillingRecordItem();
+            billItem.BillItemId = InMemoryDatabase.GetNextBillItemId();
+            billItem.BillId = bill.BillId;
+            billItem.ProductId = item.ProductId;
+            billItem.Quantity = item.Quantity;
+            billItem.UnitPrice = item.UnitPrice;
+            billItem.LineTotal = item.LineTotal;
+            InMemoryDatabase.BillItems.Add(billItem);
+        }
     }
 }

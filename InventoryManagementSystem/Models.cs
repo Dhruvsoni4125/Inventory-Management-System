@@ -1,6 +1,6 @@
 namespace InventoryManagementSystem;
 
-public sealed class Product
+public class Product
 {
     public int ProductId { get; set; }
     public string ProductCode { get; set; } = string.Empty;
@@ -13,7 +13,7 @@ public sealed class Product
     public int ReorderLevel { get; set; }
 }
 
-public sealed class Supplier
+public class Supplier
 {
     public int SupplierId { get; set; }
     public string SupplierName { get; set; } = string.Empty;
@@ -23,7 +23,7 @@ public sealed class Supplier
     public string Address { get; set; } = string.Empty;
 }
 
-public sealed class StockTransaction
+public class StockTransaction
 {
     public int StockTransactionId { get; set; }
     public int ProductId { get; set; }
@@ -34,11 +34,15 @@ public sealed class StockTransaction
     public DateTime TransactionDate { get; set; }
 }
 
-public sealed class BillingCartItem
+public class BillingCartItem
 {
     public int ProductId { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public decimal UnitPrice { get; set; }
     public int Quantity { get; set; }
-    public decimal LineTotal => UnitPrice * Quantity;
+
+    public decimal LineTotal
+    {
+        get { return UnitPrice * Quantity; }
+    }
 }
